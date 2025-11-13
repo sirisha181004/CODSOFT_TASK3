@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Basic Calculator</title>
+    <!-- Load Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Custom styles for the calculator */
+        body {
+            font-family: 'Inter', sans-serif;
+            -webkit-tap-highlight-color: transparent; /* Remove tap highlight on mobile */
+        }
+        
+        /* Style for the display screen */
+        .calculator-display {
+            /* Allow text to break and wrap if it gets too long */
+            word-wrap: break-word;
+            word-break: break-all;
+        }
+
+        /* Style for the buttons */
+        .calc-button {
+            /* Ensure buttons have a consistent height */
+            height: 64px; /* 4rem */
+            /* Center the text/icon */
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            /* Text styles */
+            font-size: 1.5rem; /* 24px */
+            font-weight: 500;
+            /* Effects */
+            transition: background-color 0.2s ease;
+        }
+        
+        /* Make the "0" button span two columns */
+        .span-two {
+            grid-column: span 2;
+        }
+
+        /* Prevent text selection on buttons */
+        .calc-button, .calculator-display {
+            user-select: none;
+        }
+    </style>
+</head>
+<body class="bg-gray-100 dark:bg-gray-900 h-full flex items-center justify-center p-4">
+
+    <!-- Calculator Main Body -->
+    <div class="w-full max-w-xs mx-auto bg-white dark:bg-black shadow-2xl rounded-2xl overflow-hidden">
+        
+        <!-- Display Screen -->
+        <div class="calculator-display w-full h-32 p-4 text-right text-gray-900 dark:text-white">
+            <div id="display" class="text-5xl font-light truncate">0</div>
+        </div>
+
+        <!-- Button Grid -->
+        <div class="grid grid-cols-4 gap-px bg-gray-200 dark:bg-gray-800">
+            <!-- Row 1: AC, +/-, %, / -->
+            <button class="calc-button bg-gray-100 dark:bg-gray-700 dark:text-white text-gray-900" data-action="clear">AC</button>
+            <button class="calc-button bg-gray-100 dark:bg-gray-700 dark:text-white text-gray-900" data-action="negate">+/-</button>
+            <button class="calc-button bg-gray-100 dark:bg-gray-700 dark:text-white text-gray-900" data-action="percentage">%</button>
+            <button class="calc-button bg-orange-500 hover:bg-orange-600 text-white" data-action="operator" data-value="/">&divide;</button>
+
+            <!-- Row 2: 7, 8, 9, * -->
+            <button class="calc-button bg-gray-300 dark:bg-gray-600 dark:text-white hover:bg-gray-400" data-action="number" data-value="7">7</button>
+            <button class="calc-button bg-gray-300 dark:bg-gray-600 dark:text-white hover:bg-gray-400" data-action="number" data-value="8">8</button>
+            <button class="calc-button bg-gray-300 dark:bg-gray-600 dark:text-white hover:bg-gray-400" data-action="number" data-value="9">9</button>
+            <button class="calc-button bg-orange-500 hover:bg-orange-600 text-white" data-action="operator" data-value="*">&times;</button>
+
+            <!-- Row 3: 4, 5, 6, - -->
+            <button class="calc-button bg-gray-300 dark:bg-gray-600 dark:text-white hover:bg-gray-400" data-action="number" data-value="4">4</button>
+            <button class="calc-button bg-gray-300 dark:bg-gray-600 dark:text-white hover:bg-gray-400" data-action="number" data-value="5">5</button>
+            <button class="calc-button bg-gray-300 dark:bg-gray-600 dark:text-white hover:bg-gray-400" data-action="number" data-value="6">6</button>
+            <button class="calc-button bg-orange-500 hover:bg-orange-600 text-white" data-action="operator" data-value="-">&minus;</button>
+
+            <!-- Row 4: 1, 2, 3, + -->
+            <button class="calc-button bg-gray-300 dark:bg-gray-600 dark:text-white hover:bg-gray-400" data-action="number" data-value="1">1</button>
+            <button class="calc-button bg-gray-300 dark:bg-gray-600 dark:text-white hover:bg-gray-400" data-action="number" data-value="2">2</button>
+            <button class="calc-button bg-gray-300 dark:bg-gray-600 dark:text-white hover:bg-gray-400" data-action="number" data-value="3">3</button>
+            <button class="calc-button bg-orange-500 hover:bg-orange-600 text-white" data-action="operator" data-value="+">+</button>
+
+            <!-- Row 5: 0, ., = -->
+            <button class="calc-button span-two bg-gray-300 dark:bg-gray-600 dark:text-white hover:bg-gray-400" data-action="number" data-value="0">0</button>
+            <button class="calc-button bg-gray-300 dark:bg-gray-600 dark:text-white hover:bg-gray-400" data-action="decimal" data-value=".">.</button>
+            <button class="calc-button bg-orange-500 hover:bg-orange-600 text-white" data-action="equals" data-value="=">=</button>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const display = document.getElementById('display');
+            const buttons = document.querySelectorAll('.calc-button');
+
+            let currentInput = '0';
+            let firstOperand = null;
+            let operator = null;
+            let waitingForSecondOperand = false;
+
+            // Function to update the display
+            function updateDisplay() {
+                // Format long numbers to exponential notation if they overflow
+                if (currentInput.length > 10) {
+                    display.innerText = parseFloat(currentInput).toExponential(4);
+                } else {
+                    display.innerText = currentInput;
+                }
+            }
+
+            // Initialize display
+            updateDisplay();
+
+            // Function to handle calculations
+            function calculate(first, second, op) {
+                const a = parseFloat(first);
+                const b = parseFloat(second);
+
+                if (op === '+') return a + b;
+                if (op === '-') return a - b;
+                if (op === '*') return a * b;
+                if (op === '/') {
+                    if (b === 0) {
+                        return 'Error'; // Handle division by zero
+                    }
+                    return a / b;
+                }
+                return b;
+            }
+
+            // Function to handle button clicks
+            function handleInput(action, value) {
+                switch (action) {
+                    case 'number':
+                        if (waitingForSecondOperand) {
+                            currentInput = value;
+                            waitingForSecondOperand = false;
+                        } else {
+                            currentInput = currentInput === '0' ? value : currentInput + value;
+                        }
+                        break;
+                    
+                    case 'decimal':
+                        if (waitingForSecondOperand) {
+                            currentInput = '0.';
+                            waitingForSecondOperand = false;
+                        } else if (!currentInput.includes('.')) {
+                            currentInput += '.';
+                        }
+                        break;
+
+                    case 'operator':
+                        if (firstOperand === null) {
+                            firstOperand = currentInput;
+                        } else if (operator && !waitingForSecondOperand) {
+                            const result = calculate(firstOperand, currentInput, operator);
+                            currentInput = String(result);
+                            firstOperand = currentInput;
+                            if (result === 'Error') {
+                                firstOperand = null; // Reset on error
+                            }
+                        }
+                        operator = value;
+                        waitingForSecondOperand = true;
+                        break;
+
+                    case 'equals':
+                        if (firstOperand !== null && operator !== null && !waitingForSecondOperand) {
+                            const result = calculate(firstOperand, currentInput, operator);
+                            currentInput = String(result);
+                            firstOperand = null;
+                            operator = null;
+                            waitingForSecondOperand = true; // Wait for new number
+                        }
+                        break;
+
+                    case 'clear':
+                        currentInput = '0';
+                        firstOperand = null;
+                        operator = null;
+                        waitingForSecondOperand = false;
+                        break;
+
+                    case 'negate':
+                        if (currentInput !== 'Error') {
+                            currentInput = String(parseFloat(currentInput) * -1);
+                        }
+                        break;
+
+                    case 'percentage':
+                        if (currentInput !== 'Error') {
+                            currentInput = String(parseFloat(currentInput) / 100);
+                        }
+                        break;
+                }
+
+                // Update the display after every action
+                updateDisplay();
+            }
+
+            // Add event listeners to all buttons
+            buttons.forEach(button => {
+                button.addEventListener('click', () => {
+                    const action = button.dataset.action;
+                    const value = button.dataset.value;
+                    handleInput(action, value);
+                });
+            });
+        });
+    </script>
+
+</body>
+</html>
